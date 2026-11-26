@@ -1,16 +1,18 @@
 import json
-
 import joblib
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Análise de crédito", page_icon="💳", layout="wide")
+st.set_page_config(
+    page_title="Análise de crédito",
+    layout="wide",
+)
 
-# ---------- Estilo ----------
-st.markdown(
+st.html(
     """
+<meta name="google" content="notranslate">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+@import url('https://googleapis.com');
 
 html, body, [class*="st-"], .stApp { font-family: 'IBM Plex Sans', sans-serif; }
 .stApp { background: #EDF1F5; }
@@ -59,8 +61,7 @@ html, body, [class*="st-"], .stApp { font-family: 'IBM Plex Sans', sans-serif; }
 .sim { display: inline-block; background: #FFE9D6; color: #8A3B00; font-weight: 600; font-size: .78rem; padding: .1rem .55rem; border-radius: 99px; margin-bottom: .6rem; }
 .erro { background: rgba(255,138,122,.14); border: 1px solid #FF8A7A; border-radius: 10px; padding: .8rem 1rem; margin-bottom: .6rem; color: #FFD3CC; font-size: .95rem; }
 </style>
-""",
-    unsafe_allow_html=True,
+"""
 )
 
 # ---------- Dados e modelo ----------
@@ -73,8 +74,14 @@ NOMES = {
     "dividas_mensais": "Dívidas mensais",
 }
 # True = quanto maior, melhor | False = quanto menor, melhor | None = neutro
-MELHOR_ALTO = {"idade": None, "renda_mensal": True, "valor_credito": False,
-               "score_credito": True, "tempo_emprego": True, "dividas_mensais": False}
+MELHOR_ALTO = {
+    "idade": None,
+    "renda_mensal": True,
+    "valor_credito": False,
+    "score_credito": True,
+    "tempo_emprego": True,
+    "dividas_mensais": False,
+}
 
 
 @st.cache_resource
@@ -115,9 +122,11 @@ def gauge(prob, aprovado):
 
 
 # ---------- Página ----------
-st.markdown('<h1 class="titulo">Análise de crédito</h1>'
-            '<p class="sub">Informe o perfil financeiro e veja a decisão do modelo Random Forest, '
-            'com os fatores que mais pesaram.</p>', unsafe_allow_html=True)
+st.html(
+    '<h1 class="titulo">Análise de crédito</h1>'
+    '<p class="sub">Informe o perfil financeiro e veja a decisão do modelo Random Forest, '
+    'com os fatores que mais pesaram.</p>'
+)
 
 esq, dir_ = st.columns([5, 6], gap="large")
 
@@ -133,74 +142,63 @@ with esq:
         enviar = st.form_submit_button("Analisar perfil", use_container_width=True)
 
 with dir_:
-    if not enviar:
-        st.markdown('<div class="painel"><div class="vazio"><b>Aguardando um perfil</b>'
-                    'Preencha o formulário e clique em Analisar perfil. O resultado aparece aqui.</div></div>',
-                    unsafe_allow_html=True)
-    else:
-        erros = []
-        if renda <= 0:
-            erros.append("Informe uma renda mensal maior que zero.")
-        if credito <= 0:
-            erros.append("Informe um valor de crédito solicitado maior que zero.")
-        if emprego > idade - 14:
-            erros.append("O tempo de emprego é incompatível com a idade informada.")
-        if dividas > renda > 0:
-            erros.append("As dívidas mensais não podem ser maiores que a renda mensal.")
-        if erros:
-            msgs = "".join(f'<div class="erro">{e}</div>' for e in erros)
-            st.markdown(f'<div class="painel"><h3>Revise os dados</h3><div style="height:.8rem"></div>{msgs}</div>',
-                        unsafe_allow_html=True)
-        else:
-            valores = dict(zip(features, [idade, renda, credito, score, emprego, dividas]))
-            prob = modelo.predict_proba(pd.DataFrame([valores]))[0][1]
-            aprovado = prob >= 0.5
-            top3 = sorted(zip(features, modelo.feature_importances_), key=lambda x: -x[1])[:3]
-            maior = top3[0][1]
-
-            linhas = ""
-            for f, imp in top3:
-                v, r = valores[f], ref_aprovados[f]
-                tag = ""
-                if MELHOR_ALTO[f] is not None:
-                    bom = (v >= r) if MELHOR_ALTO[f] else (v <= r)
-                    tag = ('<span class="tag ok">a favor</span>' if bom
-                           else '<span class="tag no">contra</span>')
-                linhas += (
-                    f'<div class="fator"><div class="linha"><span class="nome">{NOMES[f]}{tag}</span>'
-                    f'<span class="peso">{imp:.0%} da decisão</span></div>'
-                    f'<div class="barra"><i style="width:{imp / maior * 100:.0f}%"></i></div>'
-                    f'<div class="cmp">Você: {fmt(f, v)} · mediana dos aprovados: {fmt(f, r)}</div></div>'
-                )
-
-            st.markdown(
-                f'<div class="painel">{gauge(prob, aprovado)}'
-                f'<div class="veredito {"ok" if aprovado else "no"}">{"Crédito aprovado" if aprovado else "Crédito reprovado"}</div>'
-                f'<div class="leg">Probabilidade estimada de aprovação</div>'
-                f'<h3>Os 3 fatores que mais pesaram</h3>{linhas}'
-                f'<div class="aviso">Resultado meramente simulado, não representa uma decisão bancária real.</div></div>',
-                unsafe_allow_html=True,
+    painel_box = st.container()
+    with painel_box:
+        if not enviar:
+            st.html(
+                '<div class="painel"><div class="vazio"><b>Aguardando um perfil</b>'
+                'Preencha o formulário e clique em Analisar perfil. O resultado aparece aqui.</div></div>'
             )
+        else:
+            erros = []
+            if renda <= 0:
+                erros.append("Informe uma renda mensal maior que zero.")
+            if credito <= 0:
+                erros.append("Informe um valor de crédito solicitado maior que zero.")
+            if emprego > idade - 14:
+                erros.append("O tempo de emprego é incompatível com a idade informada.")
+            if dividas > renda > 0:
+                erros.append("As dívidas mensais não podem ser maiores que a renda mensal.")
 
+            if erros:
+                msgs = "".join(f'<div class="erro">{e}</div>' for e in erros)
+                st.html(
+                    f'<div class="painel"><h3>Revise os dados</h3><div style="height:.8rem"></div>{msgs}</div>'
+                )
+            else:
+                entrada = pd.DataFrame(
+                    [
+                        {
+                            "idade": idade,
+                            "renda_mensal": renda,
+                            "valor_credito": credito,
+                            "score_credito": score,
+                            "tempo_emprego": emprego,
+                            "dividas_mensais": dividas,
+                        }
+                    ]
+                )[features]
 
-st.markdown('<div class="como-t">Como funciona</div>', unsafe_allow_html=True)
-k1, k2, k3 = st.columns(3, gap="medium")
-k1.markdown(
-    '<div class="card"><h4>Técnica: Random Forest</h4>'
-    '<p>O modelo combina 200 árvores de decisão. Cada árvore vota em aprovado ou reprovado, '
-    'e a probabilidade mostrada é a fração de votos a favor. A partir de 50%, o crédito é aprovado.</p>'
-    '<p>Os 3 fatores exibidos são as variáveis que mais ajudaram o modelo a separar aprovados de reprovados.</p></div>',
-    unsafe_allow_html=True)
-k2.markdown(
-    '<div class="card"><span class="sim">Dados simulados</span><h4>Dataset</h4>'
-    '<p>500 pessoas fictícias geradas por script (<code>gerar_dados.py</code>). A decisão segue uma regra de negócio '
-    '(score, renda, dívidas, crédito e tempo de emprego) com ruído aleatório.</p>'
-    '<p>Cerca de 3% dos valores foram deixados ausentes e preenchidos pela mediana.</p></div>',
-    unsafe_allow_html=True)
-k3.markdown(
-    '<div class="card"><h4>Métricas (20% de teste)</h4><ul>'
-    f'<li>Acurácia: <b>{m["acuracia"]:.0%}</b></li>'
-    f'<li>Precisão: <b>{m["precisao"]:.0%}</b></li>'
-    f'<li>Recall: <b>{m["recall"]:.0%}</b></li>'
-    f'<li>F1-score: <b>{m["f1"]:.0%}</b></li></ul></div>',
-    unsafe_allow_html=True)
+                prob = float(modelo.predict_proba(entrada)[0][1])
+                aprovado = prob >= 0.5
+                classe = "ok" if aprovado else "no"
+                texto_veredito = "Crédito aprovado" if aprovado else "Crédito negado"
+
+                importancias = dict(zip(features, modelo.feature_importances_))
+                ordenados = sorted(features, key=lambda f: importancias[f], reverse=True)
+                max_imp = max(importancias.values()) or 1.0
+
+                blocos_fatores = []
+                for f in ordenados:
+                    val = float(entrada[f].iloc[0])
+                    ref = float(ref_aprovados[f])
+                    imp = importancias[f]
+                    largura = (imp / max_imp) * 100
+
+                    regra = MELHOR_ALTO[f]
+                    tag_html = ""
+                    if regra is True:
+                        if val >= ref:
+                            tag_html = '<span class="tag ok">acima da mediana</span>'
+                        else:
+                            tag_html = '<span class="tag no">abaixo da mediana</span>'
