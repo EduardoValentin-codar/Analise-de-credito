@@ -2,7 +2,7 @@
 
 Projeto Final de **Mineração de Dados** (UNEX). Site em Streamlit que simula a análise de crédito bancário usando **Random Forest**.
 
-🔗 **Site:** _cole aqui o link do Streamlit Cloud_
+🔗 **Site:** https://blank-app-8v9vm72liol.streamlit.app/#tecnica-random-forest
 
 > ⚠️ Resultado meramente simulado, não representa uma decisão bancária real. Todos os dados são fictícios.
 
