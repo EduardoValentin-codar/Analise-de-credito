@@ -51,6 +51,13 @@ html, body, [class*="st-"], .stApp { font-family: 'IBM Plex Sans', sans-serif; }
 .tag.ok { background: rgba(95,211,160,.16); } .tag.no { background: rgba(255,138,122,.16); }
 .aviso { color: #8997B3; font-size: .82rem; margin-top: 1rem; }
 @media (prefers-reduced-motion: no-preference) { .gauge .arco { transition: stroke-dasharray .6s ease-out; } }
+.como-t { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.7rem; letter-spacing: -0.02em; margin: 2.6rem 0 1rem; color: #14213D; }
+.card { background: #fff; border: 1px solid #D3DCE6; border-radius: 14px; padding: 1.2rem 1.3rem; height: 100%; }
+.card h4 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1.05rem; margin: 0 0 .5rem; color: #14213D; }
+.card p, .card li { color: #2B3A55; font-size: .94rem; line-height: 1.5; margin: 0 0 .4rem; }
+.card ul { margin: 0; padding-left: 1.1rem; }
+.sim { display: inline-block; background: #FFE9D6; color: #8A3B00; font-weight: 600; font-size: .78rem; padding: .1rem .55rem; border-radius: 99px; margin-bottom: .6rem; }
+.erro { background: rgba(255,138,122,.14); border: 1px solid #FF8A7A; border-radius: 10px; padding: .8rem 1rem; margin-bottom: .6rem; color: #FFD3CC; font-size: .95rem; }
 </style>
 """,
     unsafe_allow_html=True,
@@ -89,6 +96,9 @@ def fmt(f, v):
 
 
 pacote, ref_aprovados = carregar()
+with open("metricas.json", encoding="utf-8") as _f:
+    METRICAS = json.load(_f)
+m = METRICAS["metricas"]
 modelo, features = pacote["modelo"], pacote["features"]
 
 
@@ -128,41 +138,69 @@ with dir_:
                     'Preencha o formulário e clique em Analisar perfil. O resultado aparece aqui.</div></div>',
                     unsafe_allow_html=True)
     else:
-        valores = dict(zip(features, [idade, renda, credito, score, emprego, dividas]))
-        prob = modelo.predict_proba(pd.DataFrame([valores]))[0][1]
-        aprovado = prob >= 0.5
-        top3 = sorted(zip(features, modelo.feature_importances_), key=lambda x: -x[1])[:3]
-        maior = top3[0][1]
+        erros = []
+        if renda <= 0:
+            erros.append("Informe uma renda mensal maior que zero.")
+        if credito <= 0:
+            erros.append("Informe um valor de crédito solicitado maior que zero.")
+        if emprego > idade - 14:
+            erros.append("O tempo de emprego é incompatível com a idade informada.")
+        if dividas > renda > 0:
+            erros.append("As dívidas mensais não podem ser maiores que a renda mensal.")
+        if erros:
+            msgs = "".join(f'<div class="erro">{e}</div>' for e in erros)
+            st.markdown(f'<div class="painel"><h3>Revise os dados</h3><div style="height:.8rem"></div>{msgs}</div>',
+                        unsafe_allow_html=True)
+        else:
+            valores = dict(zip(features, [idade, renda, credito, score, emprego, dividas]))
+            prob = modelo.predict_proba(pd.DataFrame([valores]))[0][1]
+            aprovado = prob >= 0.5
+            top3 = sorted(zip(features, modelo.feature_importances_), key=lambda x: -x[1])[:3]
+            maior = top3[0][1]
 
-        linhas = ""
-        for f, imp in top3:
-            v, r = valores[f], ref_aprovados[f]
-            tag = ""
-            if MELHOR_ALTO[f] is not None:
-                bom = (v >= r) if MELHOR_ALTO[f] else (v <= r)
-                tag = ('<span class="tag ok">a favor</span>' if bom
-                       else '<span class="tag no">contra</span>')
-            linhas += (
-                f'<div class="fator"><div class="linha"><span class="nome">{NOMES[f]}{tag}</span>'
-                f'<span class="peso">{imp:.0%} da decisão</span></div>'
-                f'<div class="barra"><i style="width:{imp / maior * 100:.0f}%"></i></div>'
-                f'<div class="cmp">Você: {fmt(f, v)} · mediana dos aprovados: {fmt(f, r)}</div></div>'
+            linhas = ""
+            for f, imp in top3:
+                v, r = valores[f], ref_aprovados[f]
+                tag = ""
+                if MELHOR_ALTO[f] is not None:
+                    bom = (v >= r) if MELHOR_ALTO[f] else (v <= r)
+                    tag = ('<span class="tag ok">a favor</span>' if bom
+                           else '<span class="tag no">contra</span>')
+                linhas += (
+                    f'<div class="fator"><div class="linha"><span class="nome">{NOMES[f]}{tag}</span>'
+                    f'<span class="peso">{imp:.0%} da decisão</span></div>'
+                    f'<div class="barra"><i style="width:{imp / maior * 100:.0f}%"></i></div>'
+                    f'<div class="cmp">Você: {fmt(f, v)} · mediana dos aprovados: {fmt(f, r)}</div></div>'
+                )
+
+            st.markdown(
+                f'<div class="painel">{gauge(prob, aprovado)}'
+                f'<div class="veredito {"ok" if aprovado else "no"}">{"Crédito aprovado" if aprovado else "Crédito reprovado"}</div>'
+                f'<div class="leg">Probabilidade estimada de aprovação</div>'
+                f'<h3>Os 3 fatores que mais pesaram</h3>{linhas}'
+                f'<div class="aviso">Resultado meramente simulado, não representa uma decisão bancária real.</div></div>',
+                unsafe_allow_html=True,
             )
 
-        st.markdown(
-            f'<div class="painel">{gauge(prob, aprovado)}'
-            f'<div class="veredito {"ok" if aprovado else "no"}">{"Crédito aprovado" if aprovado else "Crédito reprovado"}</div>'
-            f'<div class="leg">Probabilidade estimada de aprovação</div>'
-            f'<h3>Os 3 fatores que mais pesaram</h3>{linhas}'
-            f'<div class="aviso">Resultado meramente simulado, não representa uma decisão bancária real.</div></div>',
-            unsafe_allow_html=True,
-        )
 
-with st.expander("Desempenho do modelo nos dados de teste"):
-    with open("metricas.json", encoding="utf-8") as f:
-        m = json.load(f)["metricas"]
-    a, b, c, d = st.columns(4)
-    a.metric("Acurácia", f"{m['acuracia']:.0%}")
-    b.metric("Precisão", f"{m['precisao']:.0%}")
-    c.metric("Recall", f"{m['recall']:.0%}")
-    d.metric("F1-score", f"{m['f1']:.0%}")
+st.markdown('<div class="como-t">Como funciona</div>', unsafe_allow_html=True)
+k1, k2, k3 = st.columns(3, gap="medium")
+k1.markdown(
+    '<div class="card"><h4>Técnica: Random Forest</h4>'
+    '<p>O modelo combina 200 árvores de decisão. Cada árvore vota em aprovado ou reprovado, '
+    'e a probabilidade mostrada é a fração de votos a favor. A partir de 50%, o crédito é aprovado.</p>'
+    '<p>Os 3 fatores exibidos são as variáveis que mais ajudaram o modelo a separar aprovados de reprovados.</p></div>',
+    unsafe_allow_html=True)
+k2.markdown(
+    '<div class="card"><span class="sim">Dados simulados</span><h4>Dataset</h4>'
+    '<p>500 pessoas fictícias geradas por script (<code>gerar_dados.py</code>). A decisão segue uma regra de negócio '
+    '(score, renda, dívidas, crédito e tempo de emprego) com ruído aleatório.</p>'
+    '<p>Cerca de 3% dos valores foram deixados ausentes e preenchidos pela mediana.</p></div>',
+    unsafe_allow_html=True)
+k3.markdown(
+    '<div class="card"><h4>Métricas (20% de teste)</h4><ul>'
+    f'<li>Acurácia: <b>{m["acuracia"]:.0%}</b></li>'
+    f'<li>Precisão: <b>{m["precisao"]:.0%}</b></li>'
+    f'<li>Recall: <b>{m["recall"]:.0%}</b></li>'
+    f'<li>F1-score: <b>{m["f1"]:.0%}</b></li></ul></div>',
+    unsafe_allow_html=True)
